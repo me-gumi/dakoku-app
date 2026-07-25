@@ -136,7 +136,7 @@
       <div class="drop" id="drop">
         <p class="big">📄 ここにエクセルをドロップ</p>
         <p class="small">またはクリックしてファイルを選択（.xlsx）</p>
-        <input type="file" id="file" accept=".xlsx" class="hidden">
+        <input type="file" id="file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" class="hidden">
       </div>
       <div class="msg" id="upMsg"></div>
     </div>
@@ -197,6 +197,21 @@ const STD8 = 8;         // 社員の基本実働時間。勤務日でこれ未�
 const TARGETS = [8,13]; // 社員の正しい休み日数
 /* ========================== */
 
+/* ---------- 不具合を画面に表示（Mac/Safari等で原因が分かるように） ---------- */
+function showFatal(msg){
+  let el=document.getElementById('fatalBar');
+  if(!el){
+    el=document.createElement('div'); el.id='fatalBar';
+    el.style.cssText='position:fixed;left:0;right:0;top:0;z-index:9999;background:#d64545;color:#fff;'+
+      'padding:10px 14px;font-size:13px;line-height:1.6;white-space:pre-wrap;text-align:left';
+    document.body.appendChild(el);
+  }
+  el.textContent='うまく動かない原因：'+msg+'\n（この文をそのまま担当者にお知らせください）';
+}
+window.addEventListener('error',function(e){ showFatal((e.message||'不明なエラー')); });
+window.addEventListener('unhandledrejection',function(e){ var r=e.reason; showFatal((r&&r.message)?r.message:String(r)); });
+if(typeof ExcelJS==='undefined'){ showFatal('エクセル処理の読み込みに失敗しました。通信環境を確認して、ページを再読み込みしてください。'); }
+
 const appScreens=['screen-upload','screen-loading','screen-summary','screen-excel','screen-contact'];
 function show(id){
   const login=(id==='gate');
@@ -255,12 +270,23 @@ drop.addEventListener('dragleave',()=>drop.classList.remove('drag'));
 drop.addEventListener('drop',e=>{e.preventDefault();drop.classList.remove('drag');if(e.dataTransfer.files.length)handleFile(e.dataTransfer.files[0]);});
 fileEl.addEventListener('change',()=>{if(fileEl.files.length)handleFile(fileEl.files[0]);});
 
+// ファイルをArrayBufferで読む（Safariなど file.arrayBuffer() 未対応のブラウザにも対応）
+function readFileBuffer(file){
+  if(typeof file.arrayBuffer==='function') return file.arrayBuffer();
+  return new Promise((resolve,reject)=>{
+    const fr=new FileReader();
+    fr.onload=()=>resolve(fr.result);
+    fr.onerror=()=>reject(fr.error||new Error('ファイルを読み込めませんでした'));
+    fr.readAsArrayBuffer(file);
+  });
+}
+
 async function handleFile(file){
   upMsg.className='msg';
   if(!/\.xlsx$/i.test(file.name)){ upMsg.classList.add('err'); upMsg.textContent='.xlsx ファイルを選んでください。'; return; }
   show('screen-loading');
   try{
-    const buf=await file.arrayBuffer();
+    const buf=await readFileBuffer(file);
     const wb=new ExcelJS.Workbook(); await wb.xlsx.load(buf);
     let ws=null; wb.eachSheet(s=>{ if(!ws && cellStr(s.getRow(1).getCell(1).value)==='(年月日)') ws=s; });
     if(!ws){ show('screen-upload'); upMsg.className='msg err'; upMsg.textContent='勤務データのシートが見つかりませんでした。'; return; }
@@ -503,9 +529,12 @@ async function downloadXlsx(){
     for(let r=1;r<=sws.rowCount;r++){ for(let c=1;c<=5;c++){ ows.getRow(r).getCell(c).alignment={ shrinkToFit:true }; } }
     const outBuf=await out.xlsx.writeBuffer();
     const blob=new Blob([outBuf],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});
-    const url=URL.createObjectURL(blob); const a=document.createElement('a'); a.href=url; a.download='タイムカードチェック済み.xlsx';
-    document.body.appendChild(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(url),4000);
-    ex.className='msg ok'; ex.textContent='✓ ダウンロードしました。';
+    const url=URL.createObjectURL(blob);
+    const a=document.createElement('a'); a.href=url; a.download='タイムカードチェック済み.xlsx'; a.rel='noopener';
+    document.body.appendChild(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(url),60000);
+    ex.className='msg ok';
+    // Safari等で自動ダウンロードがブロックされた場合に備え、手動リンクも出す
+    ex.innerHTML='✓ ダウンロードしました。（開かない場合は<a href="'+url+'" download="タイムカードチェック済み.xlsx" style="color:var(--brand)">こちら</a>）';
   }catch(err){ console.error(err); ex.className='msg err'; ex.textContent='出力に失敗しました：'+(err&&err.message?err.message:err); }
 }
 </script>

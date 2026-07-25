@@ -165,6 +165,8 @@
 /* ========== 判定の設定 ========== */
 var REQ6 = 0.75;      // 6時間超で必要な休憩（45分）
 var REQ8 = 1.0;       // 8時間超で必要な休憩（60分）
+var BRK_MAX = 1.5;    // 休憩がこれを超えたら「休憩打刻ミス」（休憩終了の押し忘れ等）
+var BRK_GAP = 0.25;   // （退勤−出勤）と（実労働＋休憩）のズレがこれを超えたら打刻の辻褄が合わない
 var STD8 = 8;         // 所定内労働時間が取れないときの既定（社員の基本実働時間）
 var TARGETS = [8,13]; // 社員の正しい休み日数
 /* ================================ */
@@ -266,9 +268,19 @@ function recompute(){
     for(i=0;i<rs.length;i++){
       r=rs[i];
       if(r.status==='work'){
-        var w=r.workH||0;
-        if(w>8 && r.brkH<REQ8){ r.errType='休憩不足'; r.red.brk=1; r.red.comment=1; }
-        else if(w>6 && r.brkH<REQ6){ r.errType='休憩不足'; r.red.brk=1; r.red.comment=1; }
+        var w=r.workH||0, brk=r.brkH||0;
+        // 打刻の辻褄（退勤−出勤 ＝ 実労働＋休憩）が合っているか。合わなければ休憩の打刻もれ・押し忘れ
+        var st=parseTime(r.inT), en=parseTime(r.outT), span=null;
+        if(st!==null && en!==null){ span=en-st; if(span<0) span+=24; }
+        var gap=(span!==null)?Math.round((span-(w+brk))*100)/100:0;
+        if(span!==null && Math.abs(gap)>BRK_GAP){
+          r.errType='休憩打刻ミス'; r.red.brk=1; r.red.in=1; r.red.out=1; r.red.work=1; r.red.comment=1;
+        }
+        else if(brk>BRK_MAX){ // 休憩が長すぎる＝休憩終了の押し忘れ等
+          r.errType='休憩打刻ミス'; r.red.brk=1; r.red.comment=1;
+        }
+        else if(w>8 && brk<REQ8){ r.errType='休憩不足'; r.red.brk=1; r.red.comment=1; }
+        else if(w>6 && brk<REQ6){ r.errType='休憩不足'; r.red.brk=1; r.red.comment=1; }
         else if(isS && w>0 && w<standard){ r.warnType='実働'+standard+'h未満'; r.amber.work=1; r.amber.comment=1; }
       } else if(r.status==='partial'){
         r.errType='打刻漏れ'; if(!r.inT)r.red.in=1; if(!r.outT)r.red.out=1; r.red.comment=1;

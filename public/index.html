@@ -1,0 +1,501 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>タイムカードチェックアプリ</title>
+<style>
+  :root{ --ink:#1f2430; --sub:#6b7280; --line:#e5e7eb; --brand:#0091c7; --accent:#e8f6fc;
+    --ok:#1f9d55; --err:#d64545; --red-bg:#fdecec; --red-cell:#f8c9c9;
+    --warn:#b8860b; --warn-bg:#fff8e6; --warn-cell:#ffe49b; }
+  *{box-sizing:border-box}
+  body{margin:0;background:#f5f6f8;color:var(--ink);
+    font-family:"Segoe UI","Hiragino Kaku Gothic ProN","Meiryo",sans-serif;line-height:1.7;
+    display:flex;justify-content:center;padding:24px 14px}
+  .wrap{width:100%;max-width:700px}
+  .card{background:#fff;border:1px solid var(--line);border-radius:16px;width:100%;
+    padding:26px;box-shadow:0 2px 8px rgba(0,0,0,.05)}
+  h1{font-size:22px;margin:0 0 4px;color:var(--brand)}
+  h2{font-size:17px;margin:0 0 12px}
+  .lead{color:var(--sub);font-size:13px;margin:0 0 18px}
+  .btn{display:inline-block;padding:11px 18px;font-size:15px;font-weight:700;color:#fff;background:var(--brand);
+    border:none;border-radius:10px;cursor:pointer}
+  .btn.sub{background:#fff;color:var(--brand);border:1px solid var(--brand)}
+  .btn.grey{background:#fff;color:var(--sub);border:1px solid var(--line)}
+  .btn.ok{background:var(--ok)}
+  .btnrow{display:flex;gap:10px;flex-wrap:wrap;margin-top:18px}
+  .msg{font-size:13px;margin-top:10px;min-height:18px}
+  .msg.err{color:var(--err)} .msg.ok{color:var(--ok)}
+  .hidden{display:none}
+  .drop{border:2px dashed #c2c9d2;border-radius:14px;padding:38px 18px;text-align:center;
+    background:#fafbfc;cursor:pointer;transition:.15s}
+  .drop:hover,.drop.drag{border-color:var(--brand);background:var(--accent)}
+  .drop .big{font-size:16px;font-weight:700;margin:0 0 4px}
+  .drop .small{font-size:12px;color:var(--sub);margin:0}
+  .steps{font-size:13px;color:var(--sub);background:var(--accent);border-radius:12px;padding:14px 16px;margin:0 0 18px}
+  .steps b{color:#08475b} .steps ol{margin:8px 0 0;padding-left:20px}
+  .spin{display:inline-block;width:34px;height:34px;border:4px solid #cfd6dd;border-top-color:var(--brand);
+    border-radius:50%;animation:sp .7s linear infinite}
+  @keyframes sp{to{transform:rotate(360deg)}}
+  .loading-box{text-align:center;padding:50px 0}
+  .loading-box p{margin-top:16px;color:var(--sub);font-size:14px}
+  .emp{border:1px solid var(--line);border-radius:12px;padding:12px 16px;margin-bottom:10px;background:#fafbfc;border-left:4px solid #dfe4e8}
+  .emp.haserr{background:var(--red-bg);border-left-color:var(--err)}
+  .emp.haswarn{background:var(--warn-bg);border-left-color:var(--warn)}
+  .emp .top{display:flex;justify-content:space-between;align-items:baseline;gap:10px;flex-wrap:wrap}
+  .emp .who{font-weight:700;font-size:15px}
+  .emp .who .code{color:var(--sub);font-weight:400;font-size:12px;margin-right:8px}
+  .emp .meta{font-size:13px;color:var(--ink);font-weight:700}
+  .emp .meta .warnbadge{color:var(--warn);font-weight:700;margin-left:8px}
+  .emp .line{margin-top:5px;font-size:13px}
+  .emp .cnt{font-weight:700;cursor:pointer;text-decoration:underline}
+  .emp .cnt.zero{text-decoration:none;cursor:default}
+  .emp .cnt.e{color:var(--err)} .emp .cnt.e.zero{color:var(--ok)}
+  .emp .cnt.w{color:var(--warn)} .emp .cnt.w.zero{color:var(--sub)}
+  .dl{display:inline-block;margin:2px 4px 0 0;padding:1px 8px;border-radius:20px;background:#fff;font-size:12px;cursor:pointer;text-decoration:none}
+  .dl.e{border:1px solid #e3b3b3;color:var(--err)} .dl.e:hover{background:#fbe3e3}
+  .dl.w{border:1px solid #e6cf8a;color:var(--warn)} .dl.w:hover{background:#fbf1d3}
+  .summary-head{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:12px}
+  .pill{display:inline-block;background:var(--accent);color:#0b5a73;border-radius:20px;padding:3px 12px;font-size:12px;font-weight:700}
+  .legend{font-size:12px;color:var(--sub);margin:0 0 10px}
+  .legend .sw{display:inline-block;width:12px;height:12px;border-radius:3px;vertical-align:-1px;margin:0 4px 0 10px}
+  .legend .sw.r{background:var(--red-cell)} .legend .sw.y{background:var(--warn-cell)}
+  .gridwrap{overflow:auto;max-height:72vh;border:1px solid var(--line);border-radius:12px}
+  table.grid{border-collapse:collapse;font-size:11px;white-space:nowrap}
+  table.grid th,table.grid td{border:1px solid #eceff2;padding:3px 7px;text-align:center}
+  table.grid thead th{position:sticky;top:0;background:#f2f5f7;z-index:3;color:var(--sub);font-weight:700}
+  table.grid td:first-child,table.grid th:first-child{position:sticky;left:0;background:#fff;z-index:2}
+  table.grid thead th:first-child{z-index:4;background:#f2f5f7}
+  table.grid td.name{text-align:left}
+  table.grid tr.emp-head td{background:#eef4f7;text-align:left;font-weight:700;color:var(--brand)}
+  table.grid tr.total td{background:#f7f9fa;font-weight:700;color:var(--sub)}
+  table.grid tr.total td:first-child{background:#f7f9fa}
+  table.grid td.edit{background:#fffef4;cursor:text}
+  table.grid td.edit:focus{outline:2px solid var(--brand);background:#fff}
+  table.grid td.err{background:var(--red-cell)!important}
+  table.grid td.warn{background:var(--warn-cell)!important}
+  table.grid td.comment{text-align:left;font-weight:700}
+  table.grid td.comment.err{color:#a12b2b} table.grid td.comment.warn{color:#8a680d}
+  table.grid tr.flash td{animation:flash 1.4s ease}
+  @keyframes flash{0%,60%{background:#fff6bf}100%{}}
+  .cmsg{border:1px solid var(--line);border-radius:12px;margin-bottom:14px;overflow:hidden}
+  .cmsg .hd{display:flex;justify-content:space-between;align-items:center;background:#fafbfc;
+    border-bottom:1px solid var(--line);padding:9px 14px}
+  .cmsg .hd .nm{font-weight:700;font-size:14px}
+  .cmsg pre{margin:0;padding:14px;font-family:inherit;font-size:13px;white-space:pre-wrap;line-height:1.7}
+  .foot{font-size:11px;color:var(--sub);margin-top:16px;text-align:center}
+  .copied{color:var(--ok);font-size:12px;margin-left:8px}
+</style>
+</head>
+<body>
+<div class="wrap" id="appWrap">
+  <div class="card">
+
+    <!-- ===== ① アップロード ===== -->
+    <div id="screen-upload">
+      <h1>タイムカードチェックアプリ</h1>
+      <p class="lead">打刻データ（エクセル）をアップロードすると、休憩不足・打刻漏れ・要確認箇所をチェックします。</p>
+      <div class="steps">
+        <b>使い方</b>
+        <ol>
+          <li>スマレジ等から出した「打刻データ」のエクセルを下にアップロード</li>
+          <li>社員ごとに休み日数・エラー・要確認が一覧表示されます</li>
+          <li>エクセル画面で修正 → 連絡用の文面をコピーして完了</li>
+        </ol>
+      </div>
+      <div class="drop" id="drop">
+        <p class="big">📄 ここにエクセルをドロップ</p>
+        <p class="small">またはクリックしてファイルを選択（.xlsx）</p>
+        <input type="file" id="file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" class="hidden">
+      </div>
+      <div class="msg" id="upMsg"></div>
+    </div>
+
+    <!-- ===== ② 読み込み中 ===== -->
+    <div id="screen-loading" class="hidden">
+      <div class="loading-box"><div class="spin"></div><p>エクセルを読み込み中…</p></div>
+    </div>
+
+    <!-- ===== ③ 一覧 ===== -->
+    <div id="screen-summary" class="hidden">
+      <div class="summary-head">
+        <h2 style="margin:0">チェック結果一覧</h2>
+        <span class="pill" id="monthPill"></span>
+      </div>
+      <p class="legend"><span class="sw r"></span>エラー（要修正）<span class="sw y"></span>要確認</p>
+      <div id="empList"></div>
+      <div class="btnrow">
+        <button class="btn sub" id="btnExcel">エクセルを確認</button>
+        <button class="btn grey" id="btnReflect">修正を反映</button>
+        <button class="btn ok" id="btnComplete">これでチェックを完了する</button>
+      </div>
+      <div class="msg" id="sumMsg"></div>
+    </div>
+
+    <!-- ===== エクセル画面 ===== -->
+    <div id="screen-excel" class="hidden">
+      <div class="summary-head"><h2 style="margin:0">エクセル画面（黄色いセルは編集できます／横にスクロールできます）</h2></div>
+      <p class="legend">出勤・退勤・休憩を直すと、色とエラー件数がその場で更新されます。<span class="sw r"></span>エラー<span class="sw y"></span>要確認</p>
+      <div class="gridwrap" id="gridwrap"><table class="grid" id="grid"></table></div>
+      <div class="btnrow">
+        <button class="btn grey" id="btnReflect2">修正を反映</button>
+        <button class="btn sub" id="btnDownload">エクセルをダウンロード</button>
+        <button class="btn" id="btnBack">一覧に戻る</button>
+      </div>
+      <div class="msg" id="exMsg"></div>
+    </div>
+
+    <!-- ===== ④ 連絡文 ===== -->
+    <div id="screen-contact" class="hidden">
+      <div class="summary-head"><h2 style="margin:0">エラーがあった方への連絡文</h2></div>
+      <div id="contactList"></div>
+      <div class="btnrow"><button class="btn" id="btnRestart">最初の画面に戻る</button></div>
+    </div>
+
+    <p class="foot">© タイムカードチェックアプリ</p>
+  </div>
+</div>
+
+<!-- ダウンロード用（ブラウザ標準の保存が動くように、通常のフォーム送信で受け取ります） -->
+<form id="exportForm" method="post" action="export" class="hidden">
+  <input type="hidden" name="payload" id="exportPayload">
+</form>
+
+<script>
+/* ========== 判定の設定 ========== */
+var REQ6 = 0.75;      // 6時間超で必要な休憩（45分）
+var REQ8 = 1.0;       // 8時間超で必要な休憩（60分）
+var STD8 = 8;         // 所定内労働時間が取れないときの既定（社員の基本実働時間）
+var TARGETS = [8,13]; // 社員の正しい休み日数
+/* ================================ */
+
+/* ---------- 不具合を画面に表示（原因が分かるように） ---------- */
+function showFatal(msg){
+  var el=document.getElementById('fatalBar');
+  if(!el){
+    el=document.createElement('div'); el.id='fatalBar';
+    el.style.cssText='position:fixed;left:0;right:0;top:0;z-index:9999;background:#d64545;color:#fff;'+
+      'padding:10px 14px;font-size:13px;line-height:1.6;white-space:pre-wrap;text-align:left';
+    document.body.appendChild(el);
+  }
+  el.textContent='うまく動かない原因：'+msg+'\n（この文をそのまま担当者にお知らせください）';
+}
+window.onerror=function(msg){ showFatal(msg||'不明なエラー'); };
+
+var appScreens=['screen-upload','screen-loading','screen-summary','screen-excel','screen-contact'];
+function show(id){
+  for(var i=0;i<appScreens.length;i++){
+    var el=document.getElementById(appScreens[i]);
+    if(appScreens[i]===id) el.className=el.className.replace(/\s*hidden/g,'');
+    else if(el.className.indexOf('hidden')<0) el.className+=' hidden';
+  }
+  // 画面ごとに横幅：エクセルは広め、一覧・連絡文などは文章がきれいに収まる幅に
+  document.getElementById('appWrap').style.maxWidth=(id==='screen-excel')?'1100px':'700px';
+}
+
+/* ---------- ユーティリティ ---------- */
+function isShain(t){ return String(t||'').indexOf('社員')>=0; }
+function parseTime(s){ s=String(s||'').replace(/^\s+|\s+$/g,''); if(!s) return null; var m=s.match(/^(\d{1,2}):(\d{2})/); if(!m) return null; return parseInt(m[1],10)+parseInt(m[2],10)/60; }
+function parseNum(s){ s=String(s||'').replace(/^\s+|\s+$/g,''); if(!s) return 0; if(s.indexOf(':')>=0){ var t=parseTime(s); return t===null?0:t; } var n=parseFloat(s); return isNaN(n)?0:n; }
+function round25(x){ return Math.round(x*4)/4; }
+function mmdd(raw){ var m=String(raw).match(/\/(\d{1,2})\/(\d{1,2})/); return m?(Number(m[1])+'/'+Number(m[2])):''; }
+function esc(s){ return String(s===null||s===undefined?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+
+/* ---------- 状態 ---------- */
+var state=null, employees=[];
+
+/* ---------- ファイルをサーバーへ送って読み取ってもらう ---------- */
+var drop=document.getElementById('drop'), fileEl=document.getElementById('file'), upMsg=document.getElementById('upMsg');
+drop.onclick=function(){ fileEl.click(); };
+drop.ondragover=function(e){ e.preventDefault(); drop.className='drop drag'; };
+drop.ondragleave=function(){ drop.className='drop'; };
+drop.ondrop=function(e){ e.preventDefault(); drop.className='drop';
+  if(e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files.length) handleFile(e.dataTransfer.files[0]); };
+fileEl.onchange=function(){ if(fileEl.files && fileEl.files.length) handleFile(fileEl.files[0]); };
+
+function handleFile(file){
+  upMsg.className='msg'; upMsg.innerHTML='';
+  if(!/\.xlsx$/i.test(file.name)){ upMsg.className='msg err'; upMsg.innerHTML='.xlsx ファイルを選んでください。'; return; }
+  show('screen-loading');
+  var fd=new FormData(); fd.append('file', file);
+  var xhr=new XMLHttpRequest();
+  xhr.open('POST','api/parse',true);
+  xhr.onload=function(){
+    var data=null;
+    try{ data=JSON.parse(xhr.responseText); }catch(e){}
+    if(xhr.status!==200 || !data || data.error){
+      show('screen-upload'); upMsg.className='msg err';
+      upMsg.innerHTML=esc((data&&data.error)?data.error:('読み込みに失敗しました（'+xhr.status+'）'));
+      fileEl.value=''; return;
+    }
+    state=data; recompute(); buildSummary(); show('screen-summary'); fileEl.value='';
+  };
+  xhr.onerror=function(){ show('screen-upload'); upMsg.className='msg err'; upMsg.innerHTML='通信に失敗しました。もう一度お試しください。'; fileEl.value=''; };
+  xhr.send(fd);
+}
+
+/* ---------- 判定 ---------- */
+function recompute(){
+  var byCode={}, order=[], i, r;
+  for(i=0;i<state.records.length;i++){
+    r=state.records[i];
+    if(!byCode[r.code]){ byCode[r.code]=[]; order.push(r.code); }
+    byCode[r.code].push(r);
+  }
+  employees=[];
+  for(var oi=0;oi<order.length;oi++){
+    var rs=byCode[order[oi]], isS=isShain(rs[0].type);
+    // 分類＋フラグ初期化
+    for(i=0;i<rs.length;i++){
+      r=rs[i]; r.errType=''; r.warnType=''; r.red={}; r.amber={};
+      if(r.isTotal){ r.status='total'; continue; }
+      var hi=!!r.inT, ho=!!r.outT;
+      if(!hi&&!ho){ r.status=(r.yuq>0?'yuq':'off'); continue; }
+      if(!hi||!ho){ r.status='partial'; continue; }
+      r.status='work';
+      if(r.workH===null||r.workH===undefined||isNaN(r.workH)){
+        var s=parseTime(r.inT), e=parseTime(r.outT);
+        r.workH=(s!==null&&e!==null&&e>s)?round25(e-s-(r.brkH||0)):0;
+      }
+    }
+    // その人の所定労働時間＝所定内労働時間の最大値（＝実労働−残業。残業が付く＝所定に達した日で判明）
+    var standard=0;
+    for(i=0;i<rs.length;i++){ if(rs[i].status==='work' && rs[i].stdIn>standard) standard=rs[i].stdIn; }
+    if(standard<=0) standard=STD8;
+    // 日ごとの判定
+    for(i=0;i<rs.length;i++){
+      r=rs[i];
+      if(r.status==='work'){
+        var w=r.workH||0;
+        if(w>8 && r.brkH<REQ8){ r.errType='休憩不足'; r.red.brk=1; r.red.comment=1; }
+        else if(w>6 && r.brkH<REQ6){ r.errType='休憩不足'; r.red.brk=1; r.red.comment=1; }
+        else if(isS && w>0 && w<standard){ r.warnType='実働'+standard+'h未満'; r.amber.work=1; r.amber.comment=1; }
+      } else if(r.status==='partial'){
+        r.errType='打刻漏れ'; if(!r.inT)r.red.in=1; if(!r.outT)r.red.out=1; r.red.comment=1;
+      }
+    }
+    // 集計
+    var off=0, yuqCnt=0, partials=[];
+    for(i=0;i<rs.length;i++){
+      if(rs[i].status==='off') off++;
+      else if(rs[i].status==='yuq') yuqCnt++;
+      else if(rs[i].status==='partial') partials.push(rs[i]);
+    }
+    var eff=off, countWarn=null;
+    if(isS){
+      var k=-1;
+      for(var kk=0;kk<=partials.length;kk++){ if(TARGETS.indexOf(off+kk)>=0){ k=kk; break; } }
+      if(k>=1){ for(i=0;i<k;i++){ partials[i].errType='打刻ミス?'; } eff=off+k; } // 打刻ミス?も赤エラー（要修正）
+      else if(k===0){ eff=off; }
+      else { countWarn=(off>8?'多い（有給申請漏れ?）':'少ない'); eff=off; }
+    }
+    // 休み番号（社員：公休＋打刻ミス日）
+    var yc=0;
+    for(i=0;i<rs.length;i++){
+      r=rs[i];
+      if(!r.isTotal && (r.status==='off' || r.errType==='打刻ミス?')){ if(isS){ yc++; r.yasumi=yc; } else r.yasumi=''; }
+      else r.yasumi='';
+    }
+    // 日付収集
+    var errDates=[], warnDates=[];
+    for(i=0;i<rs.length;i++){
+      r=rs[i]; if(r.isTotal) continue;
+      if(r.errType) errDates.push({srcRow:r.srcRow, md:mmdd(r.rawDate)});
+      else if(r.warnType) warnDates.push({srcRow:r.srcRow, md:mmdd(r.rawDate)});
+    }
+    employees.push({ code:order[oi], name:rs[0].name, type:rs[0].type, isS:isS, offDays:eff, yuq:yuqCnt,
+      countWarn:countWarn, errDates:errDates, warnDates:warnDates, errCount:errDates.length, warnCount:warnDates.length });
+  }
+}
+
+/* ---------- ③ 一覧 ---------- */
+function buildSummary(){
+  document.getElementById('monthPill').innerHTML = state.month?esc(state.month+'月度'):'';
+  var box=document.getElementById('empList'); box.innerHTML='';
+  for(var i=0;i<employees.length;i++){
+    var e=employees[i];
+    var div=document.createElement('div');
+    div.className='emp'+(e.errCount?' haserr':((e.warnCount||e.countWarn)?' haswarn':''));
+    var eLinks='', wLinks='', j;
+    for(j=0;j<e.errDates.length;j++) eLinks+='<a class="dl e" data-row="'+e.errDates[j].srcRow+'">'+esc(e.errDates[j].md)+'</a>';
+    for(j=0;j<e.warnDates.length;j++) wLinks+='<a class="dl w" data-row="'+e.warnDates[j].srcRow+'">'+esc(e.warnDates[j].md)+'</a>';
+    var meta='休み '+e.offDays+'日'+(e.yuq?'・有給'+e.yuq+'日':'')+
+      (e.countWarn?'<span class="warnbadge">⚠休み日数が8/13でない（'+esc(e.countWarn)+'）</span>':'');
+    div.innerHTML=
+      '<div class="top"><div class="who"><span class="code">'+esc(e.code)+'</span>'+esc(e.name)+'</div><div class="meta">'+meta+'</div></div>'+
+      '<div class="line">エラー <span class="cnt e '+(e.errCount?'':'zero')+'">'+e.errCount+'件</span> '+eLinks+'</div>'+
+      '<div class="line">要確認 <span class="cnt w '+(e.warnCount?'':'zero')+'">'+e.warnCount+'件</span> '+wLinks+'</div>';
+    box.appendChild(div);
+  }
+  var links=box.getElementsByTagName('a');
+  for(var li=0;li<links.length;li++){
+    (function(a){ a.onclick=function(){ gotoRow(Number(a.getAttribute('data-row'))); }; })(links[li]);
+  }
+  var cnts=box.getElementsByTagName('span');
+  for(var ci2=0;ci2<cnts.length;ci2++){
+    (function(sp){
+      if(sp.className.indexOf('cnt')>=0 && sp.innerHTML!=='0件'){
+        sp.onclick=function(){ buildGrid(); show('screen-excel'); };
+      }
+    })(cnts[ci2]);
+  }
+}
+
+/* ---------- エクセル画面（全列） ---------- */
+function cellValue(rec,d){
+  if(d.src==='comment') return rec.errType||rec.warnType||'';
+  if(d.src==='yasumi') return rec.yasumi||'';
+  var dirty=rec.dirty||{};
+  if(d.key==='in') return dirty.in? (rec.inT||'') : (rec.cells[d.src]||'');
+  if(d.key==='out') return dirty.out? (rec.outT||'') : (rec.cells[d.src]||'');
+  if(d.key==='brk') return dirty.brk? ((rec.brkH||rec.brkH===0)?rec.brkH:'') : (rec.cells[d.src]||'');
+  if(d.key==='work') return dirty.work? ((rec.workH||rec.workH===0)?rec.workH:'') : (rec.cells[d.src]||'');
+  return rec.cells[d.src]||'';
+}
+function buildGrid(){
+  var t=document.getElementById('grid'), desc=state.gridDesc, i;
+  var html='<thead><tr>';
+  for(i=0;i<desc.length;i++) html+='<th>'+esc(desc[i].header)+'</th>';
+  html+='</tr></thead><tbody>';
+  var lastCode=null;
+  for(i=0;i<state.records.length;i++){
+    var rec=state.records[i];
+    if(rec.code!==lastCode){
+      html+='<tr class="emp-head"><td colspan="'+desc.length+'">'+esc(rec.code)+'　'+esc(rec.name)+'　（'+esc(rec.type)+'）</td></tr>';
+      lastCode=rec.code;
+    }
+    html+=rowHtml(rec);
+  }
+  html+='</tbody>';
+  t.innerHTML=html;
+  bindGrid(t);
+}
+function rowHtml(rec){
+  var desc=state.gridDesc, tds='', i;
+  for(i=0;i<desc.length;i++){
+    var d=desc[i], v=cellValue(rec,d), cl=[], extra='';
+    if(d.src==='comment'){ cl.push('comment'); if(rec.errType)cl.push('err'); else if(rec.warnType)cl.push('warn'); }
+    else if(d.key && rec.red && rec.red[d.key]) cl.push('err');
+    else if(d.key && rec.amber && rec.amber[d.key]) cl.push('warn');
+    if(d.header==='姓 名') cl.push('name');
+    if(d.edit && !rec.isTotal){ cl.push('edit'); extra=' data-row="'+rec.srcRow+'" data-key="'+d.key+'" contenteditable="true"'; }
+    tds+='<td class="'+cl.join(' ')+'"'+extra+'>'+esc(v)+'</td>';
+  }
+  return '<tr id="r'+rec.srcRow+'" class="'+(rec.isTotal?'total':'')+'">'+tds+'</tr>';
+}
+function bindGrid(scope){
+  var tds=scope.getElementsByTagName('td');
+  for(var i=0;i<tds.length;i++){
+    (function(td){
+      if(td.className.indexOf('edit')<0) return;
+      td.onblur=onEdit;
+      td.onkeydown=function(ev){ if(ev.keyCode===13){ ev.preventDefault(); td.blur(); } };
+    })(tds[i]);
+  }
+}
+function onEdit(ev){
+  var td=(ev&&ev.target)?ev.target:this;
+  var srcRow=Number(td.getAttribute('data-row')), key=td.getAttribute('data-key');
+  var val=String(td.innerHTML).replace(/<[^>]*>/g,'').replace(/&nbsp;/g,' ').replace(/^\s+|\s+$/g,'');
+  var rec=null;
+  for(var i=0;i<state.records.length;i++){ if(state.records[i].srcRow===srcRow){ rec=state.records[i]; break; } }
+  if(!rec) return;
+  if(!rec.dirty) rec.dirty={};
+  if(key==='in'){ rec.inT=val; rec.dirty.in=1; }
+  if(key==='out'){ rec.outT=val; rec.dirty.out=1; }
+  if(key==='brk'){ rec.brkH=parseNum(val); rec.dirty.brk=1; }
+  var s=parseTime(rec.inT), en=parseTime(rec.outT);
+  if(s!==null && en!==null && en>s){ rec.workH=round25(en-s-(rec.brkH||0)); rec.dirty.work=1; }
+  else if(!rec.inT && !rec.outT){ rec.workH=null; }
+  recompute();
+  var gw=document.getElementById('gridwrap');
+  var sl=gw?gw.scrollLeft:0, stp=gw?gw.scrollTop:0;
+  buildGrid(); buildSummary();
+  if(gw){ gw.scrollLeft=sl; gw.scrollTop=stp; }
+}
+function gotoRow(srcRow){
+  buildGrid(); show('screen-excel');
+  setTimeout(function(){
+    var tr=document.getElementById('r'+srcRow);
+    if(tr){
+      if(tr.scrollIntoView) tr.scrollIntoView(false);
+      tr.className=tr.className+' flash';
+      setTimeout(function(){ tr.className=tr.className.replace(/\s*flash/,''); },1500);
+    }
+  },30);
+}
+
+/* ---------- ボタン ---------- */
+document.getElementById('btnExcel').onclick=function(){ buildGrid(); show('screen-excel'); };
+document.getElementById('btnReflect').onclick=function(){ recompute(); buildSummary(); flash('sumMsg','最新の状態に更新しました。'); };
+document.getElementById('btnReflect2').onclick=function(){ recompute(); buildGrid(); flash('exMsg','最新の状態に更新しました。'); };
+document.getElementById('btnBack').onclick=function(){ recompute(); buildSummary(); show('screen-summary'); };
+document.getElementById('btnComplete').onclick=function(){ recompute(); buildContact(); show('screen-contact'); };
+document.getElementById('btnDownload').onclick=downloadXlsx;
+document.getElementById('btnRestart').onclick=function(){ state=null; employees=[]; fileEl.value=''; upMsg.innerHTML=''; show('screen-upload'); };
+function flash(id,txt){ var el=document.getElementById(id); el.className='msg ok'; el.innerHTML=esc(txt); setTimeout(function(){ el.innerHTML=''; },2000); }
+
+/* ---------- ④ 連絡文 ---------- */
+function buildContact(){
+  var box=document.getElementById('contactList'); box.innerHTML='';
+  var month=state.month||'', i;
+  var targets=[];
+  for(i=0;i<employees.length;i++){ if(employees[i].errCount>0) targets.push(employees[i]); }
+  if(!targets.length){
+    box.innerHTML='<div class="emp"><div class="who">エラーはありませんでした 🎉</div>'+
+      '<div class="meta" style="margin-top:6px">連絡が必要な方はいません。（要確認は社内でチェックしてください）</div></div>';
+    return;
+  }
+  for(i=0;i<targets.length;i++){
+    (function(e){
+      var ds=[]; for(var j=0;j<e.errDates.length;j++) ds.push(e.errDates[j].md);
+      var msg=
+'【'+month+'月度タイムカードチェックのお願い】\n'+
+e.name+'さんお疲れ様です！\n'+
+month+'月度のタイムカードの確認でご連絡です。\n\n'+
+'下記の日付で打刻エラーが見つかりました。\n'+
+'こちら一度ご確認いただき、打刻修正後は上長への承認依頼のご連絡もあわせてお願いできますと幸いです。\n\n'+
+'＜要確認＞\n'+ds.join('、')+'\n\n'+
+'何卒よろしくお願いいたします。';
+      var div=document.createElement('div'); div.className='cmsg';
+      div.innerHTML='<div class="hd"><span class="nm">'+esc(e.code)+'　'+esc(e.name)+'</span>'+
+        '<span><button class="btn sub" style="padding:6px 14px;font-size:13px">コピー</button>'+
+        '<span class="copied hidden">コピーしました</span></span></div><pre></pre>';
+      var pre=div.getElementsByTagName('pre')[0];
+      if(pre.textContent!==undefined) pre.textContent=msg; else pre.innerText=msg;
+      var btn=div.getElementsByTagName('button')[0];
+      var done=div.getElementsByTagName('span')[2];
+      btn.onclick=function(){
+        var ok=false;
+        try{
+          if(navigator.clipboard && navigator.clipboard.writeText){ navigator.clipboard.writeText(msg); ok=true; }
+        }catch(err){}
+        if(!ok){
+          try{
+            var rng=document.createRange(); rng.selectNodeContents(pre);
+            var sel=window.getSelection(); sel.removeAllRanges(); sel.addRange(rng);
+            document.execCommand('copy'); sel.removeAllRanges();
+          }catch(err2){}
+        }
+        done.className='copied'; setTimeout(function(){ done.className='copied hidden'; },1800);
+      };
+      box.appendChild(div);
+    })(targets[i]);
+  }
+}
+
+/* ---------- エクセル出力（サーバーで作って通常のダウンロード） ---------- */
+function downloadXlsx(){
+  var ex=document.getElementById('exMsg'); ex.className='msg'; ex.innerHTML='作成中…';
+  try{
+    var payload={ headers:state.headers, lastCol:state.lastCol, ci:state.ci, records:state.records };
+    document.getElementById('exportPayload').value=JSON.stringify(payload);
+    document.getElementById('exportForm').submit();
+    setTimeout(function(){ ex.className='msg ok'; ex.innerHTML='✓ ダウンロードしました。'; },600);
+  }catch(err){
+    ex.className='msg err'; ex.innerHTML=esc('出力に失敗しました：'+(err&&err.message?err.message:err));
+  }
+}
+</script>
+</body>
+</html>

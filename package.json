@@ -1,0 +1,19 @@
+{
+  "name": "timecard-app",
+  "version": "1.0.0",
+  "private": true,
+  "type": "commonjs",
+  "description": "タイムカードチェックアプリ（打刻データの休憩不足・打刻漏れチェック→エクセル出力→連絡文作成）",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "dependencies": {
+    "exceljs": "^4.4.0",
+    "express": "^4.21.2",
+    "multer": "^2.0.2"
+  }
+}

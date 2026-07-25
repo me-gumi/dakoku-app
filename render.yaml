@@ -1,0 +1,12 @@
+# Render 用の設定（Blueprint）。手動で「Web Service」を作る場合は不要。
+services:
+  - type: web
+    name: timecard-app
+    runtime: node
+    plan: free
+    buildCommand: npm install
+    startCommand: node server.js
+    envVars:
+      # 合言葉（未設定なら timecard）。Render画面で変更可。
+      - key: APP_PASSWORD
+        sync: false
